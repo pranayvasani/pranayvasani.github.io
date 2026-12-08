@@ -2,4 +2,4 @@
 layout: home
 ---
 
-Hello and welcome to Pranay Vasani's blog — a personal place to share thoughts on technology, business, books, and everything in between.
+I'm Pranay Vasani. I write about data, analytics and AI in healthcare and life sciences, the apps I build with LLMs, and books and ideas in between.

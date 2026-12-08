@@ -6,10 +6,25 @@
 # https://learn-the-web.algonquindesign.ca/topics/markdown-yaml-cheat-sheet/#yaml
 # https://learnxinyminutes.com/docs/yaml/
 
-title: Confused aatma stuck between Business and Technology
-description: A personal place to share my thoughts
+title: Pranay Vasani
+tagline: Confused aatma stuck between Business and Technology
+description: >-
+  Pranay Vasani writes about data, analytics, AI and client implementation
+  in healthcare and life sciences — plus experiments, apps and book notes.
+url: https://pranayvasani.github.io
+lang: en
 github_username: pranayvasani
 linkedin_username: pvasani
+
+# Used by jekyll-seo-tag for author bylines and the Person schema
+author:
+  name: Pranay Vasani
+  url: https://pranayvasani.github.io/about/
+social:
+  name: Pranay Vasani
+  links:
+    - https://github.com/pranayvasani
+    - https://www.linkedin.com/in/pvasani
 
 # Email and twitter are optional:
 email:
@@ -23,6 +38,7 @@ theme: minima
 plugins:
   - jekyll-feed
   - jekyll-seo-tag
+  - jekyll-sitemap
   - jekyll-octicons
 
 titles_from_headings:

@@ -5,6 +5,23 @@
   {%- seo -%}
   <link rel="stylesheet" href="{{ "/assets/main.css" | relative_url }}?v={{ site.time | date: '%s' }}">
   {%- feed_meta -%}
+  {%- if page.url == '/' or page.url == '/about/' -%}
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Person",
+    "name": "{{ site.author.name }}",
+    "url": "{{ '/about/' | absolute_url }}",
+    "homeLocation": { "@type": "Place", "name": "Pune, India" },
+    "alumniOf": "Savitribai Phule Pune University",
+    "knowsAbout": ["Healthcare analytics", "Life sciences", "Data engineering", "Client implementation", "Generative AI", "Large language models"],
+    "sameAs": [
+      "https://github.com/{{ site.github_username }}",
+      "https://www.linkedin.com/in/{{ site.linkedin_username }}"
+    ]
+  }
+  </script>
+  {%- endif -%}
   {%- if jekyll.environment == 'production' and site.google_analytics -%}
     {%- include google-analytics.html -%}
   {%- endif -%}

@@ -1,3 +1,12 @@
-# Your blog
+# Pranay Vasani — blog
 
-This is the repository for your blog! Click *_config.yml* above to get started and fill in the details. Then click *index.md* and edit it to start creating your home page.
+Source for [pranayvasani.github.io](https://pranayvasani.github.io): Pranay Vasani's writing on data, analytics and AI in healthcare and life sciences, building with LLMs, and books.
+
+Built with Jekyll on GitHub Pages. Posts live in `_posts/`.
+
+Run locally:
+
+```
+bundle install
+bundle exec jekyll serve
+```
