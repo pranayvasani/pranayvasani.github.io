@@ -13,7 +13,9 @@ I'm **Pranay Vasani** — a Mumbaikar living in Pune, working at the intersectio
 
 My work sits where client implementation, data engineering and AI meet. I help teams take analytics and AI products from demo to production, mostly in **healthcare and life sciences**: pharma commercial analytics, patient support programs, data models and the messy data behind them.
 
-I started as an engineer (B.E. in Electronics & Telecommunication, Savitribai Phule Pune University) and spent years writing full-stack software before moving into data platforms — Snowflake, Redshift, Apache Druid, S3 pipelines — and then into client delivery.
+I started as a software engineer at Vistaar in 2007, building C++/CORBA services, then moved into business analysis there, helping build pricing and reimbursement products from scratch for drinks companies such as Beam Suntory and Pernod Ricard. After a short stint at Brillio, I was a business analyst and iteration manager at ThoughtWorks. In 2018 I joined WhizAI's founding executive team as Director, Client Solutions. There I built a 20-person team that took an LLM-based analytics platform into production at pharma companies, from emerging biopharma to several top-10 manufacturers. Since IQVIA acquired WhizAI in 2025, I've been Director, Client Services at IQVIA.
+
+I hold a B.E. in Computers from Fr. Agnel, Mumbai, and a PGDBM in Finance from N.L. Dalmia, Mumbai.
 
 ## What I write about
 
