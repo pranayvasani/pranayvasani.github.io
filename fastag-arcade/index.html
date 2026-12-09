@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FASTag Arcade: Six Months of Tolls as a 90s Racing Game</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  :root { --neon: #39ff14; --gold: #ffd700; --red: #ff2d2d; --bg: #0b0b16; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: #eee; font-family: 'Press Start 2P', 'Courier New', monospace; }
+  .wrap { max-width: 820px; margin: 0 auto; padding: 10px; }
+  .screen { position: relative; width: 100%; aspect-ratio: 4 / 3; border: 4px solid #333; border-radius: 6px; overflow: hidden; background: #000; }
+  canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; font-size: 10px; }
+  button { font-family: inherit; font-size: 10px; padding: 9px 12px; background: #1d1d35; color: var(--neon); border: 2px solid var(--neon); border-radius: 4px; cursor: pointer; }
+  button:hover { background: #2a2a4a; }
+  button.secondary { color: var(--gold); border-color: var(--gold); }
+  label { display: flex; align-items: center; gap: 6px; color: #bbb; }
+  input[type=range] { accent-color: var(--neon); }
+  input[type=color] { width: 34px; height: 28px; border: 2px solid #555; background: none; padding: 0; cursor: pointer; }
+  .scrub { width: 100%; margin-top: 10px; display: flex; gap: 8px; align-items: center; font-size: 9px; color: #999; }
+  .scrub input { flex: 1; }
+  .panel { display: none; margin-top: 10px; border: 2px solid var(--gold); border-radius: 4px; padding: 12px; font-size: 10px; line-height: 2; background: #15152a; }
+  .panel.open { display: block; }
+  .panel h3 { margin: 0 0 6px; font-size: 11px; color: var(--gold); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 2px 18px; }
+  .grid span { color: var(--neon); }
+  .ach { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .ach div { border: 1px solid #444; padding: 4px 6px; color: #555; font-size: 8px; }
+  .ach div.on { border-color: var(--gold); color: var(--gold); }
+  .note { font-size: 8px; color: #777; margin-top: 10px; line-height: 1.8; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="screen"><canvas id="c" width="800" height="600"></canvas></div>
+
+  <div class="controls">
+    <button id="play">▶ PLAY</button>
+    <button id="reset">⟲ RESET</button>
+    <label>SPEED <input id="speed" type="range" min="0.5" max="3" step="0.25" value="1"><span id="speedv">1x</span></label>
+    <label>CAR <input id="color" type="color" value="#cc0000"></label>
+    <button id="sound" class="secondary">🔊 SOUND</button>
+    <button id="statsBtn" class="secondary">📊 STATS</button>
+  </div>
+  <div class="scrub"><span>CHECKPOINT</span><input id="scrub" type="range" min="0" max="0" step="1" value="0"><span id="scrubv">1</span></div>
+
+  <div class="panel" id="stats">
+    <h3>TRIP STATS</h3>
+    <div class="grid" id="statsGrid"></div>
+    <h3 style="margin-top:10px">ACHIEVEMENTS</h3>
+    <div class="ach" id="achList"></div>
+  </div>
+  <p class="note">Six months of FASTag toll and parking debits (Jul–Dec 2025). Every checkpoint is a real transaction. Idea and data: Pranay Vasani. Original game built with Claude.</p>
+</div>
+
+<script>
+(() => {
+// ---------- DATA ----------
+const RAW = `13-07-2025 12:53:48,Trip,Season Mall,0.00,30.00
+20-07-2025 13:56:14,Trip,Season Mall,0.00,30.00
+03-08-2025 19:18:14,Trip,Phoenix Marketcity,0.00,60.00
+06-08-2025 14:19:42,Trip,Phoenix Marketcity,0.00,60.00
+09-08-2025 18:30:38,Trip,Phoenix Marketcity,0.00,60.00
+29-08-2025 22:18:32,Trip,Talegaon Toll Plaza,0.00,240.00
+29-08-2025 23:22:36,Trip,Khalapur Toll Plaza,0.00,80.00
+31-08-2025 17:19:39,Trip,Rajiv Gandhi Sea Link,0.00,100.00
+31-08-2025 23:15:29,Trip,Rajiv Gandhi Sea Link,0.00,50.00
+01-09-2025 23:43:18,Trip,Khalapur Toll Plaza,0.00,240.00
+02-09-2025 01:02:17,Trip,Talegaon Toll Plaza,0.00,80.00
+07-09-2025 15:47:35,Trip,Khalapur Toll Plaza,0.00,160.00
+07-09-2025 16:40:57,Trip,Talegaon Toll Plaza,0.00,240.00
+14-09-2025 18:46:27,Trip,Phoenix Marketcity,0.00,60.00
+14-09-2025 20:55:28,Trip,AERO Mall Parking,0.00,60.00
+26-09-2025 16:58:26,Trip,Season Mall,0.00,30.00
+30-09-2025 21:09:04,Trip,Talegaon Toll Plaza,0.00,240.00
+30-09-2025 22:07:42,Trip,Khalapur Toll Plaza,0.00,80.00
+05-10-2025 13:04:34,Trip,Vashi,0.00,0.00
+05-10-2025 13:57:11,Trip,Khalapur Toll Plaza,0.00,240.00
+05-10-2025 15:04:26,Trip,Talegaon Toll Plaza,0.00,80.00
+15-10-2025 20:51:01,Trip,Phoenix Marketcity,0.00,60.00
+17-10-2025 22:30:04,Trip,Talegaon Toll Plaza,0.00,80.00
+17-10-2025 23:40:25,Trip,Khalapur Toll Plaza,0.00,240.00
+18-10-2025 00:26:23,Trip,Vashi,0.00,0.00
+20-10-2025 20:05:01,Trip,Dahisar,0.00,0.00
+20-10-2025 23:46:28,Trip,Dahisar,0.00,0.00
+21-10-2025 09:41:21,Trip,Pimpri Sadruddin Toll Plaza,0.00,160.00
+21-10-2025 11:29:06,Trip,Ghoti Toll Plaza,0.00,145.00
+22-10-2025 12:21:42,Trip,Pandane,0.00,30.00
+25-10-2025 11:29:19,Trip,Pandane,0.00,30.00
+25-10-2025 12:08:17,Trip,Baswant Toll Plaza,0.00,230.00
+25-10-2025 13:33:13,Trip,Ghoti Toll Plaza,0.00,145.00
+25-10-2025 15:44:35,Trip,Nimbvali Toll Plaza,0.00,160.00
+25-10-2025 18:43:16,Trip,Dahisar,0.00,0.00
+26-10-2025 20:25:35,Trip,Vashi,0.00,0.00
+26-10-2025 21:15:34,Trip,Khalapur Toll Plaza,0.00,240.00
+26-10-2025 23:25:23,Trip,Talegaon Toll Plaza,0.00,80.00
+20-11-2025 21:29:15,Trip,Talegaon Toll Plaza,0.00,240.00
+20-11-2025 22:35:36,Trip,Khalapur Toll Plaza,0.00,80.00
+28-11-2025 14:01:25,Trip,Vashi,0.00,0.00
+28-11-2025 14:52:50,Trip,Khalapur Toll Plaza,0.00,240.00
+28-11-2025 16:12:51,Trip,Talegaon Toll Plaza,0.00,80.00
+07-12-2025 19:38:53,Trip,Season Mall,0.00,30.00
+19-12-2025 15:05:12,Trip,Phoenix Marketcity,0.00,60.00
+19-12-2025 21:41:01,Trip,Talegaon Toll Plaza,0.00,240.00
+19-12-2025 22:40:14,Trip,Khalapur Toll Plaza,0.00,80.00
+19-12-2025 23:24:30,Trip,Vashi,0.00,0.00
+22-12-2025 22:14:17,Trip,Vashi,0.00,0.00
+22-12-2025 22:59:06,Trip,Khalapur Toll Plaza,0.00,240.00
+23-12-2025 00:46:12,Trip,Talegaon Toll Plaza,0.00,80.00
+27-12-2025 20:06:01,Trip,Phoenix Marketcity,0.00,60.00`;
+
+const has = (s, ...k) => k.some(x => s.toLowerCase().includes(x));
+const envOf = d => has(d, 'ghat', 'ghoti', 'baswant') ? 'mountain'
+  : has(d, 'mall', 'phoenix', 'vashi', 'dahisar') ? 'urban'
+  : has(d, 'sea link') ? 'coastal' : 'highway';
+const stageOf = d => has(d, 'talegaon', 'khalapur') ? 'MUMBAI-PUNE EXPRESS'
+  : has(d, 'mall', 'phoenix') ? 'CITY SHOPPING RUN'
+  : has(d, 'sea link') ? 'COASTAL CRUISER'
+  : has(d, 'ghoti', 'baswant') ? 'MOUNTAIN PASS'
+  : has(d, 'vashi', 'dahisar') ? 'MUMBAI CITY GATES' : 'HIGHWAY ODYSSEY';
+
+let cum = 0;
+const DATA = RAW.trim().split('\n').map(line => {
+  const [dt, , desc, , debit] = line.split(',');
+  const [d, t] = dt.split(' ');
+  const [dd, mm, yy] = d.split('-');
+  const date = new Date(`${yy}-${mm}-${dd}T${t}`);
+  const amount = parseFloat(debit);
+  cum += amount;
+  return { date, desc, amount, cumulative: cum, hour: date.getHours(), month: date.getMonth(), env: envOf(desc), stage: stageOf(desc) };
+});
+DATA.forEach((d, i) => {
+  const gapH = i === 0 ? 24 : (d.date - DATA[i - 1].date) / 36e5;
+  d.gapLog = Math.min(Math.log10(gapH + 1), 3);            // 0..3
+  d.dur = 1.5 + d.gapLog * 0.55;                             // seconds at 1x
+  d.boost = 1 + d.gapLog * 0.9;                              // long gaps = fast-forward
+});
+const N = DATA.length;
+const MALLS = new Set(DATA.filter(d => has(d.desc, 'mall', 'phoenix')).map(d => d.desc));
+
+// ---------- STATS ----------
+const STATS = (() => {
+  const paid = DATA.filter(d => d.amount > 0);
+  const top = paid.reduce((a, b) => b.amount > a.amount ? b : a);
+  const count = (arr, f) => { const m = {}; arr.forEach(x => m[f(x)] = (m[f(x)] || 0) + 1); return Object.entries(m).sort((a, b) => b[1] - a[1])[0]; };
+  const fav = count(paid, d => d.stage);
+  const busy = count(DATA, d => d.date.toLocaleString('en-IN', { month: 'long', year: 'numeric' }));
+  return [
+    ['Total spent', '₹' + cum.toLocaleString('en-IN')],
+    ['Checkpoints', N + ' (' + paid.length + ' paid)'],
+    ['Most expensive', '₹' + top.amount + ' · ' + top.desc],
+    ['Favourite route', fav[0] + ' (' + fav[1] + 'x)'],
+    ['Busiest month', busy[0] + ' (' + busy[1] + ')'],
+    ['Night trips', DATA.filter(d => d.hour >= 20 || d.hour < 6).length + ' after 8pm'],
+  ];
+})();
+
+// ---------- ACHIEVEMENTS ----------
+const sameDay = (a, b) => a.date.toDateString() === b.date.toDateString();
+const ACH = [
+  { id: 'speed', name: 'SPEED DEMON', desc: '3+ paid tolls in one day', test: i => DATA.filter(d => sameDay(d, DATA[i]) && d.amount > 0 && d.date <= DATA[i].date).length >= 3 },
+  { id: 'night', name: 'NIGHT RIDER', desc: 'On the road after midnight', test: i => DATA[i].hour < 4 },
+  { id: 'mall', name: 'MALL CRAWLER', desc: 'Visited every mall', test: i => MALLS.size && [...MALLS].every(m => DATA.slice(0, i + 1).some(d => d.desc === m)) },
+  { id: 'mtn', name: 'MOUNTAIN MASTER', desc: 'Conquered the ghats', test: i => DATA[i].env === 'mountain' },
+  { id: 'big', name: 'BIG SPENDER', desc: 'Single toll over ₹200', test: i => DATA[i].amount > 200 },
+  { id: 'c1k', name: 'CENTURY CLUB', desc: '₹1,000 total spent', test: i => DATA[i].cumulative >= 1000 },
+  { id: 'c3k', name: 'HIGH ROLLER', desc: '₹3,000 total spent', test: i => DATA[i].cumulative >= 3000 },
+  { id: 'rain', name: 'MONSOON WARRIOR', desc: 'Drove through Jul–Sep rains', test: i => [6, 7, 8].includes(DATA[i].month) && DATA[i].amount > 0 && i > 0 },
+  { id: 'sea', name: 'SEA LINK SURFER', desc: 'Crossed the Sea Link', test: i => DATA[i].env === 'coastal' },
+  { id: 'free', name: 'FREE PASS', desc: 'Crossed a ₹0 toll', test: i => DATA[i].amount === 0 },
+  { id: 'long', name: 'LONG HAUL', desc: '5 checkpoints in one day', test: i => DATA.filter(d => sameDay(d, DATA[i]) && d.date <= DATA[i].date).length >= 5 },
+  { id: 'exp', name: 'EXPRESSWAY REGULAR', desc: '10 Mumbai-Pune crossings', test: i => DATA.slice(0, i + 1).filter(d => d.stage === 'MUMBAI-PUNE EXPRESS').length >= 10 },
+];
+
+// ---------- STATE ----------
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const W = 800, H = 600, HOR = 300;
+const S = {
+  idx: 0, prog: 0, playing: false, done: false, speed: 1, sound: true, color: '#cc0000',
+  roadPos: 0, bounce: 0, unlocked: new Set(), particles: [], sprites: [], clouds: [], stars: [],
+  flash: null, toast: null, banner: { text: DATA[0].stage, t: 2.5 }, last: 0, raf: null, beep: null,
+};
+let rng = 7; const rand = () => (rng = (rng * 16807) % 2147483647) / 2147483647;   // deterministic so paused frames don't flicker
+for (let i = 0; i < 70; i++) S.stars.push({ x: rand() * W, y: rand() * (HOR - 40), r: rand() < 0.2 ? 2 : 1 });
+for (let i = 0; i < 6; i++) S.clouds.push({ x: rand() * W, y: 40 + rand() * 140, s: 0.3 + rand() * 0.6, w: 40 + rand() * 40 });
+
+// roadside sprites live in world z (distance ahead); they take the environment of the checkpoint you're heading to
+const FAR = 30, NEAR = 0.6;
+const spawn = (z) => ({ z, side: rand() < 0.5 ? -1 : 1, off: 1.25 + rand() * 1.4, kind: rand(), env: DATA[Math.min(S.idx, N - 1)].env, lit: Array.from({ length: 24 }, () => rand() < 0.55) });
+for (let i = 0; i < 26; i++) S.sprites.push(spawn(NEAR + (i / 26) * FAR));
+
+// ---------- AUDIO ----------
+let AC = null;
+const tone = (f, type, dur, vol, f2) => {
+  if (!S.sound) return;
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime;
+    o.type = type; o.frequency.setValueAtTime(f, t);
+    if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + dur);
+  } catch (e) { /* audio unavailable */ }
+};
+const sfx = {
+  toll: () => { if (!S.sound) return S.beep = { text: 'KA-CHING!', t: 0.8 }; tone(1318, 'square', 0.08, 0.15); setTimeout(() => tone(1760, 'square', 0.25, 0.15), 80); },
+  ach: () => { if (!S.sound) return S.beep = { text: 'BEEP BEEP!', t: 0.8 }; [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 'triangle', 0.15, 0.18), i * 90)); },
+  engine: (v) => tone(55 + v * 30, 'sawtooth', 0.09, 0.025),
+};
+
+// ---------- HELPERS ----------
+const lerp = (a, b, t) => a + (b - a) * t;
+const project = (z) => { const s = 1 / z; return { s, y: HOR + 220 * s, half: 260 * s }; };   // camera height 220, road half-width 260 world units
+const skyFor = (h) => h >= 6 && h < 17 ? ['#2f7fd6', '#9fd3f5'] : h >= 17 && h < 20 ? ['#3b2a6b', '#ff8c42'] : h >= 5 && h < 6 ? ['#2d3e7a', '#f7b267'] : ['#05060f', '#1b2a4a'];
+
+function addParticles(type, n, x = W / 2, y = 470) {
+  for (let i = 0; i < n; i++) S.particles.push({ type, x: x + (rand() - 0.5) * 60, y, vx: (rand() - 0.5) * (type === 'coin' ? 7 : 1.5), vy: type === 'coin' ? -4 - rand() * 6 : -0.5 - rand(), life: 1, size: 2 + rand() * 5 });
+}
+
+function arrive() {
+  const d = DATA[S.idx];
+  S.flash = { amount: d.amount, desc: d.desc, t: 1.6 };
+  if (d.amount > 0) { addParticles('coin', 16); sfx.toll(); }
+  checkAch(S.idx, true);
+}
+
+function checkAch(i, announce) {
+  for (const a of ACH) {
+    if (!S.unlocked.has(a.id) && a.test(i)) {
+      S.unlocked.add(a.id);
+      if (announce) { S.toast = { a, t: 2.8 }; setTimeout(sfx.ach, 250); }
+    }
+  }
+  renderAch();
+}
+
+// ---------- DRAW ----------
+function draw(dt) {
+  const target = DATA[S.idx];
+  const prev = DATA[Math.max(0, S.idx - 1)];
+  const env = target.env;
+  const hour = S.prog < 0.5 && S.idx > 0 ? prev.hour : target.hour;
+  const night = hour < 6 || hour >= 20;
+  const monsoon = [6, 7, 8].includes(target.month);
+
+  // sky
+  const [s1, s2] = skyFor(hour);
+  let g = ctx.createLinearGradient(0, 0, 0, HOR); g.addColorStop(0, s1); g.addColorStop(1, s2);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, HOR);
+
+  if (night) {
+    S.stars.forEach(s => { ctx.fillStyle = '#fff'; ctx.fillRect(s.x, s.y, s.r, s.r); });
+    ctx.fillStyle = '#f1f1d8'; ctx.beginPath(); ctx.arc(110, 80, 26, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = s1; ctx.beginPath(); ctx.arc(122, 72, 22, 0, Math.PI * 2); ctx.fill();
+  } else {
+    const spin = S.roadPos * 0.05;
+    ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 4;
+    for (let i = 0; i < 12; i++) { const a = spin + i * Math.PI / 6; ctx.beginPath(); ctx.moveTo(690 + Math.cos(a) * 42, 80 + Math.sin(a) * 42); ctx.lineTo(690 + Math.cos(a) * 58, 80 + Math.sin(a) * 58); ctx.stroke(); }
+    ctx.fillStyle = '#ffd700'; ctx.beginPath(); ctx.arc(690, 80, 32, 0, Math.PI * 2); ctx.fill();
+  }
+
+  S.clouds.forEach(c => {
+    if (S.playing) { c.x += c.s * S.speed * dt * 30; if (c.x > W + 120) c.x = -120; }
+    ctx.fillStyle = night ? 'rgba(90,95,130,0.55)' : monsoon ? 'rgba(170,175,190,0.85)' : 'rgba(255,255,255,0.85)';
+    ctx.fillRect(c.x, c.y, c.w * 2, 14); ctx.fillRect(c.x + 14, c.y - 12, c.w * 1.3, 14); ctx.fillRect(c.x + 30, c.y - 22, c.w * 0.6, 12);
+  });
+
+  // horizon scenery
+  if (env === 'mountain' || env === 'highway') {
+    const layers = env === 'mountain' ? [['#4b5a74', 150, 0.15], ['#3a4a3e', 105, 0.35], ['#2b3a2a', 70, 0.6]] : [['#5d7a55', 40, 0.3]];
+    layers.forEach(([col, hgt, par]) => {
+      ctx.fillStyle = night ? '#1b2333' : col; ctx.beginPath(); ctx.moveTo(0, HOR);
+      for (let x = 0; x <= W; x += 20) { const p = (x + par * 900) * 0.012; ctx.lineTo(x, HOR - hgt * (0.55 + 0.45 * Math.abs(Math.sin(p) * Math.cos(p * 0.37)))); }
+      ctx.lineTo(W, HOR); ctx.fill();
+      if (env === 'mountain' && hgt === 150 && !night) { ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(0, HOR - 150, W, 30); }
+    });
+  } else if (env === 'urban') {
+    for (let i = 0; i < 22; i++) {
+      const bw = 26 + (i * 37 % 30), bh = 40 + (i * 53 % 120), x = (i * 41) % (W + 60) - 30;
+      ctx.fillStyle = night ? '#141826' : '#59607a'; ctx.fillRect(x, HOR - bh, bw, bh);
+      ctx.fillStyle = night ? '#ffd86b' : '#9ec9e8';
+      for (let wy = HOR - bh + 6; wy < HOR - 6; wy += 10) for (let wx = x + 4; wx < x + bw - 6; wx += 8) if (((wx * 7 + wy * 13 + i) % 5) < (night ? 2 : 3)) ctx.fillRect(wx, wy, 4, 5);
+    }
+  } else {
+    ctx.fillStyle = night ? '#0d2440' : '#1e6fb3'; ctx.fillRect(0, HOR - 26, W, 26);
+    ctx.fillStyle = 'rgba(255,255,255,0.4)'; for (let i = 0; i < 18; i++) ctx.fillRect(((i * 53 + S.roadPos * 6) % W), HOR - 20 + (i % 3) * 6, 18, 2);
+    ctx.strokeStyle = '#ccc'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(420, HOR - 30); ctx.lineTo(450, HOR - 80); ctx.lineTo(480, HOR - 30); ctx.moveTo(450, HOR - 80); ctx.lineTo(560, HOR - 30); ctx.moveTo(450, HOR - 80); ctx.lineTo(340, HOR - 30); ctx.stroke();
+  }
+
+  // ground + road, row by row (pseudo-3D)
+  const grassA = env === 'urban' ? '#3d4150' : env === 'coastal' ? '#d9c38a' : env === 'mountain' ? '#4e6b2e' : '#3f8a2a';
+  const grassB = env === 'urban' ? '#353846' : env === 'coastal' ? '#cdb57a' : env === 'mountain' ? '#45602a' : '#367a24';
+  for (let y = HOR + 1; y < H; y += 2) {
+    const z = 220 / (y - HOR), half = 260 / z, band = Math.floor((z + S.roadPos) * 2) % 2 === 0;
+    ctx.fillStyle = night ? (band ? '#1b2a1a' : '#162414') : (band ? grassA : grassB); ctx.fillRect(0, y, W, 2);
+    ctx.fillStyle = night ? (band ? '#2a2a33' : '#25252d') : (band ? '#6b6b73' : '#63636b'); ctx.fillRect(W / 2 - half, y, half * 2, 2);
+    const rum = half * 0.09; ctx.fillStyle = band ? '#e8e8e8' : '#d42c2c';
+    ctx.fillRect(W / 2 - half - rum, y, rum, 2); ctx.fillRect(W / 2 + half, y, rum, 2);
+    if (band) { ctx.fillStyle = '#f5d742'; ctx.fillRect(W / 2 - half * 0.02, y, half * 0.04, 2); }
+  }
+
+  // heat shimmer (daytime highway) + fog (mountains)
+  if (!night && env === 'highway' && hour >= 11 && hour < 16) { ctx.fillStyle = 'rgba(255,255,255,0.06)'; for (let i = 0; i < 4; i++) ctx.fillRect(0, HOR + 6 + i * 5 + Math.sin(S.roadPos * 2 + i) * 2, W, 2); }
+
+  // toll gantry for the checkpoint ahead
+  const gz = lerp(FAR * 0.55, 0.2, S.prog);   // the gantry sweeps past the car as you reach the checkpoint
+  const sprites = S.sprites.map(s => ({ ...s, t: 'obj' })).concat(S.prog > 0.25 && gz > 0.8 && !S.done ? [{ z: gz, t: 'gantry' }] : []).sort((a, b) => b.z - a.z);
+  sprites.forEach(sp => { if (sp.z < NEAR * 0.85) return; sp.t === 'gantry' ? drawGantry(sp.z, target, night) : drawSprite(sp, night); });
+
+  if (env === 'mountain') { const fg = ctx.createLinearGradient(0, HOR - 60, 0, HOR + 120); fg.addColorStop(0, 'rgba(220,225,230,0)'); fg.addColorStop(0.5, 'rgba(220,225,230,0.45)'); fg.addColorStop(1, 'rgba(220,225,230,0)'); ctx.fillStyle = fg; ctx.fillRect(0, HOR - 60, W, 180); }
+
+  // speed lines on fast-forward
+  const vel = curVel();
+  if (S.playing && vel > 1.6) { ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2; for (let i = 0; i < 14; i++) { const y = HOR + 20 + rand() * 280, x = rand() * W; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (x < W / 2 ? -40 : 40), y + 6); ctx.stroke(); } }
+
+  // rain
+  if (monsoon) { ctx.strokeStyle = 'rgba(180,200,235,0.55)'; ctx.lineWidth = 1; let rr = 99 + Math.floor(S.roadPos * 20); const rr2 = () => (rr = (rr * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 90; i++) { const x = rr2() * W, y = rr2() * H; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 3, y + 12); ctx.stroke(); } }
+
+  // particles
+  S.particles.forEach(p => {
+    if (p.type === 'coin') { ctx.fillStyle = `rgba(255,215,0,${p.life})`; ctx.font = `${10 + p.size * 3}px 'Press Start 2P', monospace`; ctx.fillText('₹', p.x, p.y); }
+    else { ctx.fillStyle = `rgba(${p.type === 'dust' ? '160,140,110' : '120,120,120'},${p.life * 0.5})`; ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (2 - p.life), 0, Math.PI * 2); ctx.fill(); }
+  });
+
+  drawCar(vel);
+  drawHUD(target, night);
+}
+
+function drawSprite(sp, night) {
+  const p = project(sp.z), x = W / 2 + sp.side * (260 * sp.off) * p.s, base = p.y, k = p.s * 3.2;
+  if (base > H + 50 || k < 0.04) return;
+  ctx.save(); ctx.translate(x, base); ctx.scale(k, k);
+  switch (sp.env) {
+    case 'urban': {
+      const bh = 120 + sp.kind * 140, bw = 60 + sp.kind * 30;
+      ctx.fillStyle = night ? '#232838' : '#7c8299'; ctx.fillRect(-bw / 2, -bh, bw, bh);
+      ctx.fillStyle = night ? '#ffd86b' : '#a8d4f0';
+      let n = 0; for (let wy = -bh + 10; wy < -16; wy += 18) for (let wx = -bw / 2 + 8; wx < bw / 2 - 12; wx += 16) { if (sp.lit[n++ % 24] || !night) ctx.fillRect(wx, wy, 9, 10); }
+      if (sp.kind > 0.6) { ctx.fillStyle = '#ff3fa4'; ctx.fillRect(-bw / 2, -bh - 16, bw, 14); ctx.fillStyle = '#fff'; ctx.font = "10px 'Press Start 2P', monospace"; ctx.textAlign = 'center'; ctx.fillText('MALL', 0, -bh - 4); }
+      break; }
+    case 'mountain':
+      if (sp.kind < 0.3) { ctx.fillStyle = '#7d7466'; ctx.beginPath(); ctx.moveTo(-30, 0); ctx.lineTo(-18, -26); ctx.lineTo(10, -34); ctx.lineTo(30, 0); ctx.fill(); }
+      else { ctx.fillStyle = '#5a3d22'; ctx.fillRect(-4, -20, 8, 20); ctx.fillStyle = night ? '#0f2a16' : '#1f5c2e'; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(0, -110 + i * 28); ctx.lineTo(-30 + i * -4, -50 + i * 18); ctx.lineTo(30 + i * 4, -50 + i * 18); ctx.fill(); } }
+      break;
+    case 'coastal':
+      ctx.strokeStyle = '#7a5530'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(10 * sp.side, -60, -4 * sp.side, -120); ctx.stroke();
+      ctx.fillStyle = night ? '#163b1f' : '#2e8b3e'; for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; ctx.beginPath(); ctx.ellipse(-4 * sp.side + Math.cos(a) * 22, -122 + Math.sin(a) * 8, 30, 8, a, 0, Math.PI * 2); ctx.fill(); }
+      break;
+    default:
+      if (sp.kind < 0.15) { ctx.fillStyle = '#ddd'; ctx.fillRect(-3, -60, 6, 60); ctx.fillStyle = '#1f7a3a'; ctx.fillRect(-36, -96, 72, 36); ctx.fillStyle = '#fff'; ctx.font = "8px 'Press Start 2P', monospace"; ctx.textAlign = 'center'; ctx.fillText('NH 48', 0, -74); }
+      else { ctx.fillStyle = '#5a3d22'; ctx.fillRect(-5, -30, 10, 30); ctx.fillStyle = night ? '#123018' : '#2f7d32'; ctx.beginPath(); ctx.arc(0, -55, 32, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = night ? '#0f2614' : '#3a9a3e'; ctx.beginPath(); ctx.arc(-10, -64, 16, 0, Math.PI * 2); ctx.fill(); }
+  }
+  ctx.restore();
+}
+
+function drawGantry(z, d, night) {
+  const p = project(z), half = p.half * 1.25, top = p.y - 330 * p.s, k = p.s;
+  ctx.fillStyle = '#9aa0a6'; ctx.fillRect(W / 2 - half - 14 * k, top, 14 * k, p.y - top); ctx.fillRect(W / 2 + half, top, 14 * k, p.y - top);
+  ctx.fillStyle = d.amount > 0 ? '#0d5c2e' : '#1d3f8a'; ctx.fillRect(W / 2 - half, top, half * 2, 70 * k);
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1, 3 * k); ctx.strokeRect(W / 2 - half + 4 * k, top + 4 * k, half * 2 - 8 * k, 62 * k);
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
+  ctx.font = `${Math.max(6, 16 * k)}px 'Press Start 2P', monospace`; ctx.fillText(d.desc.toUpperCase().slice(0, 26), W / 2, top + 30 * k);
+  ctx.fillStyle = d.amount > 0 ? '#ffd700' : '#9fe8ff'; ctx.font = `${Math.max(6, 14 * k)}px 'Press Start 2P', monospace`;
+  ctx.fillText(d.amount > 0 ? `TOLL ₹${d.amount}` : 'FREE PASS', W / 2, top + 56 * k);
+  if (night) { ctx.fillStyle = 'rgba(255,240,180,0.15)'; ctx.fillRect(W / 2 - half, top + 70 * k, half * 2, p.y - top - 70 * k); }
+}
+
+function drawCar(vel) {
+  const near = S.prog > 0.75 ? (S.prog - 0.75) * 4 : 0;
+  const amp = S.playing ? 1.2 + near * 3 : 0;
+  const cx = W / 2 + (S.playing ? Math.sin(S.bounce * 0.7) * near * 2 : 0), cy = 470 + Math.sin(S.bounce) * amp;
+  ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.beginPath(); ctx.ellipse(W / 2, 532, 78, 14, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#111'; ctx.fillRect(cx - 74, cy + 22, 30, 38); ctx.fillRect(cx + 44, cy + 22, 30, 38);
+  ctx.fillStyle = S.color; ctx.fillRect(cx - 70, cy, 140, 46); ctx.fillRect(cx - 52, cy - 30, 104, 32);
+  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(cx - 70, cy + 34, 140, 12);
+  ctx.fillStyle = '#1a1d33'; ctx.fillRect(cx - 44, cy - 24, 88, 22);
+  ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(cx - 40, cy - 22, 26, 5); ctx.fillRect(cx - 66, cy + 3, 40, 4);
+  ctx.fillStyle = '#ff2020'; ctx.fillRect(cx - 66, cy + 12, 28, 10); ctx.fillRect(cx + 38, cy + 12, 28, 10);
+  ctx.fillStyle = '#ffe9a8'; ctx.fillRect(cx - 18, cy + 16, 36, 10); ctx.fillStyle = '#222'; ctx.font = "7px 'Press Start 2P', monospace"; ctx.textAlign = 'center'; ctx.fillText('MH 12', cx, cy + 25);
+  ctx.fillStyle = '#555'; ctx.fillRect(cx + 40, cy + 44, 10, 6);
+}
+
+function glowText(t, x, y, size, col, blur = 14) {
+  ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = blur; ctx.fillStyle = col; ctx.font = `${size}px 'Press Start 2P', monospace`; ctx.fillText(t, x, y); ctx.restore();
+}
+
+function drawHUD(d, night) {
+  const shown = S.prog >= 1 || S.done ? d.cumulative : (S.idx > 0 ? DATA[S.idx - 1].cumulative : 0);
+  ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(0, 0, W, 64);
+  ctx.textAlign = 'center'; glowText('HIGH SCORE', W / 2, 22, 10, '#ff9f1c', 6); glowText('₹' + shown.toLocaleString('en-IN'), W / 2, 52, 24, '#ffd700', 18);
+  ctx.textAlign = 'left'; const dd = (S.prog < 0.5 && S.idx > 0 ? DATA[S.idx - 1] : d).date;
+  glowText(dd.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase(), 14, 26, 10, '#39ff14', 8);
+  glowText(dd.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false }), 14, 48, 12, '#39ff14', 8);
+  ctx.textAlign = 'right'; glowText(`CP ${Math.min(S.idx + 1, N)}/${N}`, W - 14, 26, 10, '#9fe8ff', 6);
+  glowText(`${S.unlocked.size}/${ACH.length} ★`, W - 14, 48, 10, '#ffd700', 6);
+
+  if (S.banner && S.banner.t > 0) { const a = Math.min(1, S.banner.t); ctx.fillStyle = `rgba(200,0,90,${0.85 * a})`; ctx.fillRect(0, 92, W, 40); ctx.textAlign = 'center'; glowText('STAGE: ' + S.banner.text, W / 2, 120, 16, `rgba(255,255,255,${a})`, 10); }
+  if (S.playing && curVel() > 1.6 && S.prog < 0.7) { ctx.textAlign = 'center'; glowText('FAST FORWARD ▶▶', W / 2, 160, 10, '#9fe8ff', 8); }
+  if (S.flash && S.flash.t > 0) { ctx.textAlign = 'center'; const sc = 1 + (1.6 - S.flash.t) * 0.15; glowText(S.flash.amount > 0 ? `-₹${S.flash.amount}` : '₹0 FREE!', W / 2, 220, Math.round(34 * sc), S.flash.amount > 0 ? '#ff2d2d' : '#9fe8ff', 20); glowText(S.flash.desc.toUpperCase(), W / 2, 250, 10, '#fff', 4); }
+  if (S.toast && S.toast.t > 0) { ctx.fillStyle = 'rgba(20,10,40,0.9)'; ctx.fillRect(W / 2 - 230, 270, 460, 70); ctx.strokeStyle = '#ffd700'; ctx.lineWidth = 3; ctx.strokeRect(W / 2 - 230, 270, 460, 70); ctx.textAlign = 'center'; glowText('★ ACHIEVEMENT UNLOCKED ★', W / 2, 292, 9, '#ff9f1c', 4); glowText(S.toast.a.name, W / 2, 316, 15, '#ffd700', 10); glowText(S.toast.a.desc, W / 2, 333, 8, '#fff', 0); }
+  if (S.beep && S.beep.t > 0) { ctx.textAlign = 'left'; glowText(S.beep.text, 30, 420, 12, '#ff3fa4', 10); }
+
+  if (!S.playing && !S.done) { ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(0, 64, W, H - 64); ctx.textAlign = 'center'; glowText(S.idx === 0 && S.prog === 0 ? 'PRESS PLAY' : 'PAUSED', W / 2, 390, 22, '#39ff14', 14); glowText('6 MONTHS · ' + N + ' CHECKPOINTS · 1 CAR', W / 2, 420, 9, '#fff', 0); }
+  if (S.done) { ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, 64, W, H - 64); ctx.textAlign = 'center'; glowText('GAME OVER', W / 2, 330, 30, '#ff2d2d', 18); glowText('FINAL SCORE ₹' + cum.toLocaleString('en-IN'), W / 2, 380, 14, '#ffd700', 10); glowText(`${S.unlocked.size}/${ACH.length} ACHIEVEMENTS`, W / 2, 410, 10, '#fff', 0); glowText('PRESS RESET TO RACE AGAIN', W / 2, 450, 9, '#39ff14', 6); }
+}
+
+// ---------- LOOP ----------
+const curVel = () => { const d = DATA[S.idx]; const slow = S.prog > 0.72 ? lerp(1, 0.35, (S.prog - 0.72) / 0.28) : 1; return d.boost * slow; };
+
+function step(dt) {
+  const d = DATA[S.idx], v = curVel();
+  S.prog += dt * S.speed / d.dur * (S.prog > 0.72 ? 0.7 : 1.15);
+  const adv = v * S.speed * dt * 4;   // camera distance this frame
+  S.roadPos += adv; S.bounce += dt * 40;
+  S.sprites.forEach(sp => { sp.z -= adv; if (sp.z < NEAR * 0.85) Object.assign(sp, spawn(FAR + rand() * 6)); });
+  S.particles.forEach(p => { p.x += p.vx; p.y += p.vy; if (p.type === 'coin') p.vy += 0.35; p.life -= dt * (p.type === 'coin' ? 0.9 : 1.4); });
+  S.particles = S.particles.filter(p => p.life > 0);
+  if (rand() < 0.5) S.particles.push({ type: 'smoke', x: W / 2 + 45 + rand() * 6, y: 516, vx: 0.4 + rand() * 0.4, vy: -0.3 - rand() * 0.4, life: 0.9, size: 3 + rand() * 3 });
+  if (S.prog < 0.08 && rand() < 0.6) addParticles('dust', 1, W / 2 + (rand() < 0.5 ? -60 : 60), 525);
+  ['flash', 'toast', 'banner', 'beep'].forEach(k => { if (S[k]) S[k].t -= dt; });
+  if (Math.floor(S.roadPos / 1.5) !== Math.floor((S.roadPos - adv) / 1.5)) sfx.engine(v);
+  if (S.prog >= 1) {
+    arrive();
+    if (S.idx >= N - 1) { S.done = true; S.prog = 1; stop(); updateUI(); return; }
+    S.idx++; S.prog = 0;
+    if (DATA[S.idx].stage !== d.stage) S.banner = { text: DATA[S.idx].stage, t: 2.5 };
+    updateUI();
+  }
+}
+
+function frame(ts) {
+  const dt = Math.min(0.05, (ts - (S.last || ts)) / 1000); S.last = ts;
+  if (!S.playing) return;
+  step(dt);
+  draw(dt);
+  if (S.playing) S.raf = requestAnimationFrame(frame);
+}
+function start() { if (S.done) return; S.playing = true; S.last = 0; tone(0, 'sine', 0.01, 0.001); S.raf = requestAnimationFrame(frame); updateUI(); }
+function stop() { S.playing = false; cancelAnimationFrame(S.raf); draw(0); updateUI(); }  // one static frame, nothing keeps animating
+function jump(i) {
+  S.idx = i; S.prog = 0; S.done = false; S.particles = []; S.flash = S.toast = S.beep = null;
+  S.unlocked = new Set(); for (let k = 0; k < i; k++) checkAch(k, false);
+  S.banner = { text: DATA[i].stage, t: 2.5 }; S.sprites.forEach(sp => sp.env = DATA[i].env);
+  renderAch(); if (!S.playing) draw(0); updateUI();
+}
+
+// ---------- UI ----------
+const $ = id => document.getElementById(id);
+const scrub = $('scrub'); scrub.max = N - 1;
+function updateUI() {
+  $('play').textContent = S.playing ? '❚❚ PAUSE' : '▶ PLAY';
+  scrub.value = S.idx; $('scrubv').textContent = `${S.idx + 1}/${N}`;
+  $('sound').textContent = S.sound ? '🔊 SOUND' : '🔇 MUTED';
+}
+function renderAch() { $('achList').innerHTML = ACH.map(a => `<div class="${S.unlocked.has(a.id) ? 'on' : ''}" title="${a.desc}">${S.unlocked.has(a.id) ? '★' : '☆'} ${a.name}</div>`).join(''); }
+$('statsGrid').innerHTML = STATS.map(([k, v]) => `<div>${k}: <span>${v}</span></div>`).join('');
+$('play').onclick = () => S.playing ? stop() : start();
+$('reset').onclick = () => { stop(); jump(0); };
+$('speed').oninput = e => { S.speed = +e.target.value; $('speedv').textContent = S.speed + 'x'; };
+$('color').oninput = e => { S.color = e.target.value; if (!S.playing) draw(0); };
+$('sound').onclick = () => { S.sound = !S.sound; updateUI(); };
+$('statsBtn').onclick = () => $('stats').classList.toggle('open');
+scrub.oninput = e => jump(+e.target.value);
+document.addEventListener('keydown', e => { if (e.code === 'Space' && e.target === document.body) { e.preventDefault(); $('play').click(); } });
+
+renderAch(); updateUI();
+(document.fonts ? document.fonts.ready : Promise.resolve()).then(() => draw(0));
+draw(0);
+})();
+</script>
+</body>
+</html>
