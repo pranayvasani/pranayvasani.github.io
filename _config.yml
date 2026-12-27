@@ -14,7 +14,7 @@ description: >-
 url: https://pranayvasani.github.io
 lang: en
 github_username: pranayvasani
-linkedin_username: pvasani
+linkedin_username: pranayvasani
 
 # Used by jekyll-seo-tag for author bylines and the Person schema
 author:
@@ -24,7 +24,7 @@ social:
   name: Pranay Vasani
   links:
     - https://github.com/pranayvasani
-    - https://www.linkedin.com/in/pvasani
+    - https://www.linkedin.com/in/pranayvasani
 
 # Email and twitter are optional:
 email:
